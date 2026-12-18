@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pocket ID</title>
+<meta name="claude:search" content="A personal document wallet web app with a dark phone-style screen. A person adds photos or PDFs of their own documents, sees them as cards, opens them full screen and deletes them, all stored on the device. It shows a sample identity card marked DEMO and installs on an iPhone home screen like an app.">
+<meta name="theme-color" content="#0d0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pocket ID">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0d12;          /* screen background */
+  --surface:#1a1a22;     /* tiles */
+  --ink:#f5f4fa;         /* main text */
+  --muted:#8b8a99;       /* secondary text */
+  --accent:#b9a8ff;      /* lilac accent */
+  --accent-soft:#e3dcff; /* scan button */
+  --danger:#ff4d5e;      /* notification dot, delete */
+  --radius:22px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{
+  font-family:"Manrope",system-ui,-apple-system,sans-serif;
+  background:#26242e;
+  color:var(--ink);
+  display:grid;place-items:center;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit}
+
+/* ---------- Phone frame (desktop only) ---------- */
+.phone{
+  width:100%;height:100dvh;
+  background:var(--bg);
+  position:relative;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  padding-top:env(safe-area-inset-top);
+}
+.status{display:none}
+@media (min-width:520px){
+  body{padding:32px 0}
+  .phone{
+    width:390px;height:844px;
+    border-radius:48px;
+    border:10px solid #050507;
+    box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 2px #3a3846;
+  }
+  /* Fake status bar, only inside the desktop frame (a real phone shows its own) */
+  .status{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:14px 26px 0;font-size:14px;font-weight:700;
+  }
+  .status .sys{display:flex;gap:6px;align-items:center}
+  .status svg{width:17px;height:12px;fill:var(--ink)}
+}
+
+/* ---------- Top bar ---------- */
+.topbar{display:flex;justify-content:flex-end;gap:6px;padding:14px 16px 0}
+.icon-btn{
+  position:relative;width:44px;height:44px;border-radius:50%;
+  display:grid;place-items:center;
+  background:transparent;border:0;color:var(--accent);
+  cursor:pointer;transition:background .2s;
+}
+.icon-btn:hover{background:rgba(185,168,255,.12)}
+.icon-btn svg{width:24px;height:24px}
+.icon-btn .dot{
+  position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;
+  background:var(--danger);border:2px solid var(--bg);
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---------- Content ---------- */
+main{flex:1;overflow-y:auto;padding:8px 20px calc(150px + env(safe-area-inset-bottom))}
+h1,h2{font-weight:800;letter-spacing:-.02em;line-height:1.1}
+h1{font-size:28px;margin:8px 0 16px}
+h2{font-size:24px;margin:32px 0 16px}
+
+/* ---------- Sample identity card (always marked DEMO) ---------- */
+.id-card{
+  position:relative;aspect-ratio:1.586/1;
+  background:#f7f6fb;color:#1b1a22;
+  border-radius:16px;padding:16px;
+  display:grid;grid-template-columns:34% 1fr;gap:14px;
+  overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.35);
+}
+.avatar{
+  position:relative;border:0;padding:0;cursor:pointer;
+  background:#d9d7e3;border-radius:10px;
+  display:grid;place-items:end center;overflow:hidden;
+}
+.avatar svg{width:90%;fill:#a9a6b8}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.avatar .hint{
+  position:absolute;left:0;right:0;bottom:0;padding:4px 0;
+  background:rgba(27,26,34,.55);color:#fff;font-size:10px;font-weight:700;
+  opacity:0;transition:opacity .2s;
+}
+.avatar:hover .hint,.avatar:focus-visible .hint{opacity:1}
+.fields{display:flex;flex-direction:column;justify-content:center;gap:9px}
+.field small{display:block;font-size:10px;color:#7a7889;font-weight:500}
+.field span{font-size:13px;font-weight:700}
+.chip{position:absolute;top:14px;right:16px;font-size:10px;font-weight:800;color:#6b5bd6}
+.watermark{
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-size:58px;font-weight:800;letter-spacing:.08em;
+  color:rgba(107,91,214,.16);transform:rotate(-18deg);pointer-events:none;
+}
+
+/* ---------- Documents ---------- */
+.docs{display:grid;gap:16px;margin-bottom:16px}
+.doc{
+  position:relative;aspect-ratio:1.586/1;width:100%;
+  border:0;border-radius:var(--radius);overflow:hidden;cursor:pointer;
+  background:var(--surface);text-align:left;
+  box-shadow:0 10px 26px rgba(0,0,0,.35);
+  transition:transform .2s;
+}
+.doc:hover{transform:translateY(-3px)}
+.doc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.doc .pdf{position:absolute;inset:0;display:grid;place-items:center;color:var(--accent)}
+.doc .pdf svg{width:56px;height:56px}
+.doc .label{
+  position:absolute;left:0;right:0;bottom:0;
+  padding:28px 16px 12px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75));
+  display:flex;justify-content:space-between;align-items:end;gap:8px;
+}
+.doc .name{font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{
+  flex:none;font-size:10px;font-weight:700;color:var(--bg);
+  background:var(--accent-soft);border-radius:20px;padding:3px 8px;
+}
+
+/* ---------- Add tile ---------- */
+.add-tile{
+  width:100%;aspect-ratio:1.586/1;
+  border:2px dashed #4a4858;border-radius:var(--radius);
+  background:var(--surface);color:var(--accent);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  cursor:pointer;transition:border-color .2s,background .2s,transform .15s;
+}
+.add-tile .plus{width:48px;height:48px;border:2px solid var(--accent);border-radius:8px;display:grid;place-items:center}
+.add-tile .plus svg{width:22px;height:22px;stroke:currentColor}
+.add-tile:hover{border-color:var(--accent);background:#211f2c}
+.add-tile:active{transform:scale(.98)}
+
+.notice{font-size:12px;color:var(--muted);text-align:center;margin-top:20px;line-height:1.5}
+.notice.warn{color:#ffb4bc}
+
+/* ---------- Floating scan button ---------- */
+.scan{
+  position:absolute;left:50%;bottom:calc(44px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);
+  width:76px;height:76px;border-radius:50%;
+  background:var(--accent-soft);color:#3b2f8f;border:0;cursor:pointer;
+  display:grid;place-items:center;
+  box-shadow:0 10px 30px rgba(185,168,255,.35);
+  transition:transform .15s,box-shadow .2s,background .2s;
+}
+.scan svg{width:30px;height:30px}
+.scan:hover{background:#fff;box-shadow:0 12px 36px rgba(185,168,255,.55)}
+.scan:active{transform:translateX(-50%) scale(.92)}
+.home{
+  position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+  width:134px;height:5px;border-radius:3px;background:#e8e6f0;
+}
+@media (max-width:519px){.home{display:none}}
+
+/* ---------- Sheets (add + view) ---------- */
+.overlay{
+  position:absolute;inset:0;z-index:10;
+  background:rgba(5,5,8,.7);backdrop-filter:blur(6px);
+  display:flex;align-items:flex-end;
+}
+.overlay[hidden]{display:none}
+.sheet{
+  width:100%;max-height:92%;overflow-y:auto;
+  background:#17161e;border-radius:26px 26px 0 0;
+  padding:22px 20px calc(24px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:16px;
+  animation:up .25s ease-out;
+}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h3{font-size:20px;font-weight:800}
+.preview{
+  border-radius:16px;overflow:hidden;background:#0d0d12;
+  display:grid;place-items:center;min-height:160px;
+}
+.preview img{width:100%;max-height:55vh;object-fit:contain;display:block}
+.preview iframe{width:100%;height:55vh;border:0;background:#fff}
+.preview .pdf{color:var(--accent);padding:30px;text-align:center;font-weight:700}
+.preview .pdf svg{width:56px;height:56px;display:block;margin:0 auto 10px}
+label{font-size:13px;color:var(--muted);font-weight:700}
+input[type=text]{
+  width:100%;margin-top:6px;padding:12px 14px;
+  font:inherit;font-size:16px;color:var(--ink);
+  background:#0d0d12;border:1px solid #3a3846;border-radius:12px;
+}
+input[type=text]:focus{border-color:var(--accent);outline:none}
+.row{display:flex;gap:10px}
+.btn{
+  flex:1;min-height:48px;border-radius:14px;border:0;cursor:pointer;
+  font-weight:800;font-size:15px;
+  background:#2a2834;color:var(--ink);transition:filter .2s;
+}
+.btn:hover{filter:brightness(1.15)}
+.btn.primary{background:var(--accent);color:#1b1640}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid rgba(255,77,94,.5)}
+.btn.danger.armed{background:var(--danger);color:#fff}
+a.btn{display:grid;place-items:center;text-decoration:none}
+.file-input{display:none}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <!-- Status bar (desktop preview only) -->
+  <div class="status" aria-hidden="true">
+    <span>9:27</span>
+    <span class="sys">
+      <svg viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="6" width="3" height="6" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+      <svg viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3" fill="none" stroke="#f5f4fa"/><rect x="2" y="2" width="15" height="8" rx="1.5"/><rect x="22.5" y="4" width="2" height="4" rx="1"/></svg>
+    </span>
+  </div>
+
+  <!-- Top bar -->
+  <nav class="topbar" aria-label="Actions">
+    <button class="icon-btn" id="go-docs" aria-label="Mes documents">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+    </button>
+    <button class="icon-btn" aria-label="Notifications">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span class="dot"></span>
+    </button>
+    <button class="icon-btn" aria-label="Profil">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4a7 7 0 0 1 11.6 0"/></svg>
+    </button>
+  </nav>
+
+  <main>
+    <h1>Identité numérique</h1>
+
+    <!-- Sample card. Tap the photo to set your own portrait. The DEMO mark stays. -->
+    <article class="id-card" aria-label="Carte de démonstration">
+      <button class="avatar" id="avatar-btn" type="button" aria-label="Changer la photo">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="20"/><path d="M12 100c2-24 18-38 38-38s36 14 38 38z"/></svg>
+        <span class="hint">Changer</span>
+      </button>
+      <div class="fields">
+        <div class="field"><small>Nom / Name</small><span>DOE</span></div>
+        <div class="field"><small>Prénom / Given name</small><span>Jane</span></div>
+        <div class="field"><small>Date de naissance</small><span>01.01.2000</span></div>
+        <div class="field"><small>N° de carte</small><span>XX0000000</span></div>
+      </div>
+      <span class="chip">POCKET ID</span>
+      <div class="watermark">DEMO</div>
+    </article>
+
+    <h2 id="docs-title">Cartes numériques</h2>
+
+    <div class="docs" id="docs"></div>
+
+    <button class="add-tile" id="add-btn" type="button">
+      <span class="plus" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      Ajouter une nouvelle carte
+    </button>
+
+    <p class="notice" id="notice" hidden></p>
+  </main>
+
+  <!-- Floating button: take a photo of a document -->
+  <button class="scan" id="scan-btn" type="button" aria-label="Photographier un document">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
+      <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20v1M20 14v1" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <div class="home" aria-hidden="true"></div>
+
+  <!-- Hidden file pickers -->
+  <input class="file-input" type="file" id="doc-input" accept="image/*,application/pdf">
+  <input class="file-input" type="file" id="cam-input" accept="image/*" capture="environment">
+  <input class="file-input" type="file" id="avatar-input" accept="image/*">
+
+  <!-- Sheet: name a new document -->
+  <div class="overlay" id="add-sheet" hidden>
+    <form class="sheet" id="add-form">
+      <h3>Nouveau document</h3>
+      <div class="preview" id="add-preview"></div>
+      <label for="doc-name">Nom du document
+        <input type="text" id="doc-name" maxlength="40" placeholder="Carte de bibliothèque" autocomplete="off">
+      </label>
+      <div class="row">
+        <button class="btn" type="button" id="add-cancel">Annuler</button>
+        <button class="btn primary" type="submit">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Sheet: view or delete a document -->
+  <div class="overlay" id="view-sheet" hidden>
+    <div class="sheet">
+      <h3 id="view-title"></h3>
+      <div class="preview" id="view-preview"></div>
+      <div class="row">
+        <button class="btn" type="button" id="view-close">Fermer</button>
+        <a class="btn" id="view-open" target="_blank" rel="noopener">Ouvrir</a>
+      </div>
+      <button class="btn danger" type="button" id="view-delete">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const PDF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><text x="12" y="17" text-anchor="middle" font-size="5" font-weight="800" fill="currentColor" stroke="none">PDF</text></svg>';
+
+  /* ---------- Storage: IndexedDB, with an in-memory fallback ---------- */
+  let db = null;
+  const memory = { docs: new Map(), meta: new Map() };
+
+  function openDB() {
+    return new Promise(resolve => {
+      try {
+        const req = indexedDB.open('pocket-id', 1);
+        req.onupgradeneeded = () => {
+          req.result.createObjectStore('docs', { keyPath: 'id' });
+          req.result.createObjectStore('meta');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch { resolve(null); }
+    });
+  }
+  function tx(store, mode, fn) {
+    if (!db) return Promise.resolve(fn(null));
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(store, mode);
+      const r = fn(t.objectStore(store));
+      t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
+      t.onerror = () => reject(t.error);
+    });
+  }
+  const store = {
+    all: () => db ? tx('docs', 'readonly', s => s.getAll()) : Promise.resolve([...memory.docs.values()]),
+    put: doc => db ? tx('docs', 'readwrite', s => s.put(doc)) : Promise.resolve(memory.docs.set(doc.id, doc)),
+    del: id => db ? tx('docs', 'readwrite', s => s.delete(id)) : Promise.resolve(memory.docs.delete(id)),
+    getMeta: k => db ? tx('meta', 'readonly', s => s.get(k)) : Promise.resolve(memory.meta.get(k)),
+    setMeta: (k, v) => db ? tx('meta', 'readwrite', s => s.put(v, k)) : Promise.resolve(memory.meta.set(k, v)),
+  };
+
+  /* ---------- Render ---------- */
+  const urls = new Map(); // doc id -> object URL
+  const urlFor = doc => {
+    if (!urls.has(doc.id)) urls.set(doc.id, URL.createObjectURL(doc.blob));
+    return urls.get(doc.id);
+  };
+  let docs = [];
+
+  function render() {
+    const list = $('docs');
+    list.textContent = '';
+    for (const doc of docs) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'doc';
+      if (doc.type === 'application/pdf') {
+        card.insertAdjacentHTML('beforeend', '<span class="pdf">' + PDF_ICON + '</span>');
+      } else {
+        const img = document.createElement('img');
+        img.src = urlFor(doc);
+        img.alt = '';
+        card.append(img);
+      }
+      const label = document.createElement('span');
+      label.className = 'label';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = doc.name;
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = 'Copie personnelle';
+      label.append(name, badge);
+      card.append(label);
+      card.addEventListener('click', () => openViewer(doc));
+      list.append(card);
+    }
+  }
+
+  function fillPreview(box, doc, full) {
+    box.textContent = '';
+    const url = urlFor(doc);
+    if (doc.type === 'application/pdf') {
+      if (full) {
+        const f = document.createElement('iframe');
+        f.src = url; f.title = doc.name;
+        box.append(f);
+      } else {
+        const p = document.createElement('div');
+        p.className = 'pdf';
+        p.innerHTML = PDF_ICON;
+        p.append(document.createTextNode(doc.fileName || 'PDF'));
+        box.append(p);
+      }
+    } else {
+      const img = document.createElement('img');
+      img.src = url; img.alt = doc.name;
+      box.append(img);
+    }
+  }
+
+  /* ---------- Add a document ---------- */
+  let pending = null;
+  function pickFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type) && file.type !== 'application/pdf') return;
+    pending = { id: String(Date.now()), type: file.type, blob: file, fileName: file.name, added: Date.now() };
+    fillPreview($('add-preview'), pending, false);
+    $('doc-name').value = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
+    $('add-sheet').hidden = false;
+    $('doc-name').focus();
+  }
+  function closeAdd() {
+    if (pending) { URL.revokeObjectURL(urls.get(pending.id)); urls.delete(pending.id); }
+    pending = null;
+    $('add-sheet').hidden = true;
+    $('add-form').reset();
+  }
+
+  $('add-btn').addEventListener('click', () => $('doc-input').click());
+  $('scan-btn').addEventListener('click', () => $('cam-input').click());
+  for (const id of ['doc-input', 'cam-input']) {
+    $(id).addEventListener('change', e => { pickFile(e.target.files[0]); e.target.value = ''; });
+  }
+  $('add-cancel').addEventListener('click', closeAdd);
+  $('add-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!pending) return;
+    const doc = { ...pending, name: $('doc-name').value.trim() || 'Document' };
+    pending = null;
+    try {
+      await store.put(doc);
+      docs.push(doc);
+      render();
+    } catch {
+      showNotice("Ce document n'a pas pu être enregistré. L'espace de stockage est peut-être plein.", true);
+    }
+    $('add-sheet').hidden = true;
+    $('add-form').reset();
+  });
+
+  /* ---------- View / delete ---------- */
+  let current = null;
+  function openViewer(doc) {
+    current = doc;
+    $('view-title').textContent = doc.name;
+    fillPreview($('view-preview'), doc, true);
+    $('view-open').href = urlFor(doc);
+    $('view-delete').textContent = 'Supprimer';
+    $('view-delete').classList.remove('armed');
+    $('view-sheet').hidden = false;
+  }
+  function closeViewer() {
+    $('view-sheet').hidden = true;
+    $('view-preview').textContent = '';
+    current = null;
+  }
+  $('view-close').addEventListener('click', closeViewer);
+  $('view-delete').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    if (!b.classList.contains('armed')) {
+      b.classList.add('armed');
+      b.textContent = 'Confirmer la suppression';
+      return;
+    }
+    const doc = current;
+    await store.del(doc.id);
+    docs = docs.filter(d => d.id !== doc.id);
+    if (urls.has(doc.id)) { URL.revokeObjectURL(urls.get(doc.id)); urls.delete(doc.id); }
+    closeViewer();
+    render();
+  });
+  for (const id of ['add-sheet', 'view-sheet']) {
+    $(id).addEventListener('click', e => {
+      if (e.target === e.currentTarget) id === 'add-sheet' ? closeAdd() : closeViewer();
+    });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('add-sheet').hidden) closeAdd();
+    if (!$('view-sheet').hidden) closeViewer();
+  });
+
+  /* ---------- Portrait on the sample card ---------- */
+  function showAvatar(blob) {
+    const btn = $('avatar-btn');
+    btn.querySelector('img')?.remove();
+    if (!blob) return;
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(blob);
+    img.alt = '';
+    btn.prepend(img);
+  }
+  $('avatar-btn').addEventListener('click', () => $('avatar-input').click());
+  $('avatar-input').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file || !/^image\//.test(file.type)) return;
+    await store.setMeta('avatar', file);
+    showAvatar(file);
+  });
+
+  $('go-docs').addEventListener('click', () => $('docs-title').scrollIntoView({ behavior: 'smooth' }));
+
+  function showNotice(text, warn) {
+    const n = $('notice');
+    n.textContent = text;
+    n.hidden = false;
+    n.classList.toggle('warn', !!warn);
+  }
+
+  /* ---------- Start ---------- */
+  (async () => {
+    db = await openDB();
+    if (!db) showNotice("Ce navigateur ne garde pas les fichiers : ils disparaîtront à la fermeture.", true);
+    try { navigator.storage?.persist?.(); } catch {}
+    try {
+      docs = (await store.all()).sort((a, b) => a.added - b.added);
+      showAvatar(await store.getMeta('avatar'));
+    } catch { docs = []; }
+    render();
+  })();
+
+  /* Offline support once installed on the home screen */
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } catch {}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#doc-name').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
