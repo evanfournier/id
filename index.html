@@ -107,10 +107,6 @@ h1{font-size:28px;margin:8px 0 16px}
   display:flex;justify-content:space-between;align-items:end;gap:8px;
 }
 .doc .name{font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.badge{
-  flex:none;font-size:10px;font-weight:700;color:var(--bg);
-  background:var(--accent-soft);border-radius:20px;padding:3px 8px;
-}
 
 /* ---------- Add tile ---------- */
 .add-tile{
@@ -345,10 +341,7 @@ a.btn{display:grid;place-items:center;text-decoration:none}
       const name = document.createElement('span');
       name.className = 'name';
       name.textContent = doc.name;
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = 'Copie personnelle';
-      label.append(name, badge);
+      label.append(name);
       card.append(label);
       card.addEventListener('click', () => openViewer(doc));
       list.append(card);
