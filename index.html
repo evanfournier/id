@@ -336,13 +336,7 @@ a.btn{display:grid;place-items:center;text-decoration:none}
         img.alt = '';
         card.append(img);
       }
-      const label = document.createElement('span');
-      label.className = 'label';
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = doc.name;
-      label.append(name);
-      card.append(label);
+      card.setAttribute('aria-label', doc.name);
       card.addEventListener('click', () => openViewer(doc));
       list.append(card);
     }

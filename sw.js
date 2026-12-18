@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION after changing a file.
-const VERSION = 'pocket-id-v7';
+const VERSION = 'pocket-id-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
