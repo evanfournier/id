@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION after changing a file.
-const VERSION = 'pocket-id-v10';
+const VERSION = 'pocket-id-v11';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 // Fetch fresh copies (skip the browser's HTTP cache) when installing a new version.
